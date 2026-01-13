@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: #f5f5f5;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 35px;
+        }
+        
+        h1 {
+            font-size: 36px;
+            margin-bottom: 8px;
+            color: #222;
+        }
+        
+        h2 {
+            font-size: 20px;
+            margin-bottom: 18px;
+            color: #333;
+        }
+        
+        .card {
+            background: white;
+            padding: 25px;
+            margin-bottom: 20px;
+            border: 1px solid #ddd;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #555;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #888;
+        }
+        
+        button {
+            padding: 10px 22px;
+            background: #333;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        button:hover {
+            background: #555;
+        }
+        
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-box {
+            flex: 1;
+            background: white;
+            padding: 20px;
+            border-left: 3px solid #333;
+            text-align: center;
+        }
+        
+        .stat-label {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        
+        .stat-value {
+            font-size: 26px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .expense-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            margin-bottom: 12px;
+            background: #fafafa;
+            border-left: 3px solid #ddd;
+        }
+        
+        .expense-item:hover {
+            background: #f0f0f0;
+        }
+        
+        .expense-info h3 {
+            font-size: 16px;
+            margin-bottom: 4px;
+            color: #222;
+        }
+        
+        .expense-meta {
+            font-size: 13px;
+            color: #777;
+        }
+        
+        .expense-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .expense-amount {
+            font-size: 20px;
+            font-weight: 600;
+            margin-right: 10px;
+        }
+        
+        button.btn-edit {
+            background: #4a4a4a;
+            padding: 7px 16px;
+            font-size: 13px;
+        }
+        
+        button.btn-delete {
+            background: #666;
+            padding: 7px 16px;
+            font-size: 13px;
+        }
+        
+        button.btn-edit:hover {
+            background: #5a5a5a;
+        }
+        
+        button.btn-delete:hover {
+            background: #777;
+        }
+        
+        .status-widget {
+            position: fixed;
+            top: 15px;
+            right: 15px;
+            background: white;
+            border: 1px solid #ddd;
+            padding: 12px;
+            font-size: 13px;
+            min-width: 220px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .status-widget h3 {
+            font-size: 14px;
+            margin-bottom: 6px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <!-- Status Serwera - Widget w rogu -->
+    <div class="status-widget" id="serverStatus">
+        <h3>Status Serwera</h3>
+        <p id="statusText">Łączenie...</p>
+        <p id="timeText" style="font-size: 12px; color: #999; margin-top: 4px;"></p>
+    </div>
+
+    <!-- Główny Kontener -->
+    <div class="container">
+        <!-- Nagłówek -->
+        <header>
+            <h1>Expense Tracker</h1>
+            <p style="color: #666;">Zarządzaj swoimi wydatkami</p>
+        </header>
+
+        <!-- Formularz Dodawania/Edycji Wydatku -->
+        <div class="card">
+            <h2 id="formTitle">Dodaj nowy wydatek</h2>
+            <form id="expenseForm">
+                <input type="hidden" id="editingId" value="">
+                <div>
+                    <label for="title">Tytuł</label>
+                    <input 
+                        type="text" 
+                        id="title" 
+                        required
+                        placeholder="np. Zakupy spożywcze"
+                    >
+                </div>
+                <div>
+                    <label for="amount">Kwota (PLN)</label>
+                    <input 
+                        type="number" 
+                        id="amount" 
+                        step="0.01" 
+                        min="0.01"
+                        required
+                        placeholder="0.00"
+                    >
+                </div>
+                <div>
+                    <label for="category">Kategoria</label>
+                    <select id="category" required>
+                        <option value="">Wybierz kategorię</option>
+                        <option value="Jedzenie">Jedzenie</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Rozrywka">Rozrywka</option>
+                        <option value="Zdrowie">Zdrowie</option>
+                        <option value="Edukacja">Edukacja</option>
+                        <option value="Inne">Inne</option>
+                    </select>
+                </div>
+                <div>
+                    <button type="submit" id="submitBtn">Dodaj Wydatek</button>
+                    <button type="button" id="cancelBtn" onclick="cancelEdit()" style="display: none; margin-left: 8px;">Anuluj</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Podsumowanie -->
+        <div class="stats">
+            <div class="stat-box">
+                <div class="stat-label">Liczba wydatków</div>
+                <div class="stat-value" id="totalCount">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Suma wydatków</div>
+                <div class="stat-value" id="totalAmount">0.00 PLN</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Średnia wydatku</div>
+                <div class="stat-value" id="avgAmount">0.00 PLN</div>
+            </div>
+        </div>
+
+        <!-- Lista Wydatków -->
+        <div class="card">
+            <h2>Lista wydatków</h2>
+            <div id="expensesList">
+                <p class="empty-state">Ładowanie wydatków...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Konfiguracja API
+        const API_URL = 'http://localhost:8000/api/expenses';
+        const WS_URL = 'ws://localhost:8000/ws/status';
+
+        // Elementy DOM
+        const expenseForm = document.getElementById('expenseForm');
+        const expensesList = document.getElementById('expensesList');
+        const statusText = document.getElementById('statusText');
+        const timeText = document.getElementById('timeText');
+        const totalCount = document.getElementById('totalCount');
+        const totalAmount = document.getElementById('totalAmount');
+        const avgAmount = document.getElementById('avgAmount');
+        const formTitle = document.getElementById('formTitle');
+        const submitBtn = document.getElementById('submitBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const editingId = document.getElementById('editingId');
+
+        // ==================== WebSocket ====================
+        let ws;
+        
+        function connectWebSocket() {
+            ws = new WebSocket(WS_URL);
+            
+            ws.onopen = () => {
+                console.log('✅ Połączono z WebSocket');
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                statusText.textContent = data.message;
+                timeText.textContent = `Aktualizacja: ${data.current_time}`;
+            };
+            
+            ws.onerror = (error) => {
+                console.error('❌ Błąd WebSocket:', error);
+                statusText.textContent = 'Błąd połączenia';
+            };
+            
+            ws.onclose = () => {
+                console.log('🔌 Rozłączono WebSocket. Ponowne łączenie za 5s...');
+                statusText.textContent = 'Rozłączono - ponowne łączenie...';
+                setTimeout(connectWebSocket, 5000);
+            };
+        }
+
+        // ==================== API Functions ====================
+        
+        async function fetchExpenses() {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error('Nie udało się pobrać wydatków');
+                const expenses = await response.json();
+                renderExpenses(expenses);
+                updateSummary(expenses);
+            } catch (error) {
+                console.error('Błąd:', error);
+                expensesList.innerHTML = '<p class="empty-state">Błąd podczas ładowania wydatków</p>';
+            }
+        }
+
+        async function addExpense(expenseData) {
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(expenseData),
+                });
+                
+                if (!response.ok) throw new Error('Nie udało się dodać wydatku');
+                
+                await fetchExpenses();
+                expenseForm.reset();
+                showNotification('Wydatek dodany pomyślnie!', 'success');
+            } catch (error) {
+                console.error('Błąd:', error);
+                showNotification('Błąd podczas dodawania wydatku', 'error');
+            }
+        }
+
+        async function updateExpense(id, expenseData) {
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(expenseData),
+                });
+                
+                if (!response.ok) throw new Error('Nie udało się zaktualizować wydatku');
+                
+                await fetchExpenses();
+                cancelEdit();
+                showNotification('Wydatek zaktualizowany pomyślnie!', 'success');
+            } catch (error) {
+                console.error('Błąd:', error);
+                showNotification('Błąd podczas aktualizacji wydatku', 'error');
+            }
+        }
+
+        function editExpense(expense) {
+            // Wypełnienie formularza danymi wydatku
+            document.getElementById('title').value = expense.title;
+            document.getElementById('amount').value = expense.amount;
+            document.getElementById('category').value = expense.category;
+            editingId.value = expense.id;
+            
+            // Zmiana interfejsu na tryb edycji
+            formTitle.textContent = 'Edytuj wydatek';
+            submitBtn.textContent = 'Zapisz zmiany';
+            cancelBtn.style.display = 'inline-block';
+            
+            // Przewinięcie do formularza
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            // Resetowanie formularza
+            expenseForm.reset();
+            editingId.value = '';
+            
+            // Przywrócenie interfejsu do trybu dodawania
+            formTitle.textContent = 'Dodaj nowy wydatek';
+            submitBtn.textContent = 'Dodaj Wydatek';
+            cancelBtn.style.display = 'none';
+        }
+
+        async function deleteExpense(id) {
+            if (!confirm('Czy na pewno chcesz usunąć ten wydatek?')) return;
+            
+            try {
+                const response = await fetch(`${API_URL}/${id}`, {
+                    method: 'DELETE',
+                });
+                
+                if (!response.ok) throw new Error('Nie udało się usunąć wydatku');
+                
+                await fetchExpenses();
+                showNotification('Wydatek usunięty pomyślnie!', 'success');
+            } catch (error) {
+                console.error('Błąd:', error);
+                showNotification('Błąd podczas usuwania wydatku', 'error');
+            }
+        }
+
+        // ==================== Rendering ====================
+        
+        function renderExpenses(expenses) {
+            if (expenses.length === 0) {
+                expensesList.innerHTML = '<p class="empty-state">Brak wydatków. Dodaj pierwszy wydatek!</p>';
+                return;
+            }
+
+            expensesList.innerHTML = expenses.map(expense => {
+                const date = new Date(expense.date);
+                const formattedDate = date.toLocaleDateString('pl-PL', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+
+                return `
+                    <div class="expense-item">
+                        <div class="expense-info">
+                            <h3>${expense.title}</h3>
+                            <div class="expense-meta">
+                                <span>${formattedDate}</span>
+                                <span style="margin-left: 16px;">${expense.category}</span>
+                            </div>
+                        </div>
+                        <div class="expense-actions">
+                            <span class="expense-amount">${expense.amount.toFixed(2)} PLN</span>
+                            <button class="btn-edit" onclick='editExpense(${JSON.stringify(expense)})'>Edytuj</button>
+                            <button class="btn-delete" onclick="deleteExpense(${expense.id})">Usuń</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateSummary(expenses) {
+            const count = expenses.length;
+            const total = expenses.reduce((sum, exp) => sum + exp.amount, 0);
+            const avg = count > 0 ? total / count : 0;
+
+            totalCount.textContent = count;
+            totalAmount.textContent = `${total.toFixed(2)} PLN`;
+            avgAmount.textContent = `${avg.toFixed(2)} PLN`;
+        }
+
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed; 
+                bottom: 20px; 
+                right: 20px; 
+                padding: 12px 20px; 
+                background: #333; 
+                color: white; 
+                font-size: 14px;
+                z-index: 1000;
+                box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            `;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        // ==================== Event Listeners ====================
+        
+        expenseForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const expenseData = {
+                title: document.getElementById('title').value,
+                amount: parseFloat(document.getElementById('amount').value),
+                category: document.getElementById('category').value,
+            };
+            
+            // Sprawdzenie czy to edycja czy dodawanie
+            if (editingId.value) {
+                updateExpense(editingId.value, expenseData);
+            } else {
+                addExpense(expenseData);
+            }
+        });
+
+        // ==================== Inicjalizacja ====================
+        
+        // Połączenie WebSocket
+        connectWebSocket();
+        
+        // Załadowanie wydatków
+        fetchExpenses();
+        
+        // Odświeżanie listy co 30 sekund
+        setInterval(fetchExpenses, 30000);
+    </script>
+</body>
+</html>
